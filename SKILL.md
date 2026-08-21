@@ -115,16 +115,47 @@ Upload logos/section images with `fileCreate`. Wait until `fileStatus: READY`.
 
 `themeFilesUpsert` then `themePublish` the theme you edited.
 
-## 4 · Verify in the browser
+## 4 · Checklist (what to clone)
 
-Development stores are often password-gated (`/password`). Try the password the user gives (common: `1`). Then walk:
+Every run inventories against [references/checklist.md](references/checklist.md). Capture the source first so N/A is evidence-based, not skipped.
 
-1. Home — hero image visible, nav matches live, cards + hover
-2. Collection — grid of cloned products
-3. PDP — shade chips, image swap, add to cart
-4. Cart — line item + count
+Work in this order: **C** catalog → **N** chrome → **H** home → **T** templates. Do not restyle the PDP until C1–C3 pass. Do not call the run done while any **required** row is FAIL.
 
-If CSS/Liquid looks stale, cache-bust (`?v=`) or confirm `themeFilesUpsert` actually wrote the file you think you wrote.
+## 5 · Eval loop
+
+Max **4** cycles. Each cycle: score → fix only FAILs → re-score in the browser. Stop when required = all PASS, or the cap is hit.
+
+### Scoreboard (print every cycle)
+
+```
+Eval <n>/4
+C1 products  PASS  89/91 handles (skipped gift-card, package-protection)
+N1 nav       FAIL  live Face,Eyes,Lips,Bestsellers,Shop All · target has 9 links
+H1 hero      FAIL  img naturalWidth=0
+T4 drawer    FAIL  ATC navigates to /cart
+required FAIL: N1 H1 T4
+```
+
+One evidence line per FAIL (live vs target). No prose scoreboard.
+
+### Browser protocol (every cycle)
+
+Password gate: use the password the user gives (common `1`). Then, against the **live tab and the target tab**:
+
+1. Home — N1, N2, N3, H1, H2, H3 (+ H4–H6 if not N/A)
+2. One merchandising collection — T1, C4
+3. One PDP that has variants on live — T2, T3, C2, C3
+4. Add to cart from that PDP — T4 (must stay on the PDP; drawer opens with the line)
+
+If Liquid/CSS looks stale: cache-bust `?v=` **and** re-read the theme file via Admin to confirm `themeFilesUpsert` wrote what you think.
+
+### Fix rule
+
+Only patch FAIL rows from the last scoreboard. Re-eval those rows plus anything the patch could have broken (header change → recheck H1 overlap; ATC change → recheck T4).
+
+### Cap
+
+If cycle 4 still has required FAILs, stop. Print the scoreboard and the remaining FAILs. Do not claim complete.
 
 ## Hard stops
 

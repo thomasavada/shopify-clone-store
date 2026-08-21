@@ -42,6 +42,8 @@ python3 ~/.grok/skills/shopify-clone-store/scripts/import_catalog.py
 
 Theme rebuild, menus, pages, and browser QA stay in the agent following `SKILL.md`.
 
+The agent scores the run against [references/checklist.md](references/checklist.md) and loops (max 4) until required rows PASS.
+
 ## Hard rules
 
 - Rebuild Horizon / OS 2.0 sections. Do not unzip the source shop’s theme.
@@ -54,5 +56,6 @@ Theme rebuild, menus, pages, and browser QA stay in the agent following `SKILL.m
 SKILL.md
 README.md
 LICENSE
+references/checklist.md
 scripts/import_catalog.py
 ```
