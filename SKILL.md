@@ -9,10 +9,10 @@ description: >
 when-to-use: clone this Shopify site, replica store, copy this brand onto my myshopify store, rebuild a brand on a test shop, /shopify-clone-store
 argument-hint: "<source-url> [shop.myshopify.com]"
 license: MIT
-compatibility: Requires Shopify CLI (@shopify/cli), Python 3, and network access
+compatibility: Requires Shopify CLI (@shopify/cli), Shopify AI Toolkit (shopify-admin + shopify-use-shopify-cli), Python 3, and network access
 metadata:
   author: thomasavada
-  version: "1.2"
+  version: "1.3"
   short-description: "Clone a Shopify storefront onto a shop you own"
 ---
 
@@ -22,13 +22,33 @@ Rebuild a **public Shopify storefront** on a **target shop** the user owns: prod
 
 This file is an **agent prompt**. Human install notes live in `README.md`.
 
-`SKILL_DIR` = dirname of this `SKILL.md` (the skills list announces the path). Scripts and references are relative to that directory — never hardcode `~/.grok/skills/shopify-clone-store`.
+`SKILL_DIR` = dirname of this `SKILL.md` (the skills list announces the path). Scripts and references are relative to that directory — never hardcode `~/.claude/skills/shopify-clone-store`.
 
 Load **shopify-admin** + **shopify-use-shopify-cli** when writing or running Admin GraphQL.
 
 Slash form: `/shopify-clone-store <source-url> [shop.myshopify.com]`
 
 ## Steps
+
+### 0. Prerequisites
+
+Need **Shopify CLI** and the **Shopify AI Toolkit**. If either is missing, stop and install — do not continue the clone.
+
+1. `shopify version` — if missing: `npm install -g @shopify/cli@latest`
+2. Toolkit is present when the loaded skills include **shopify-admin** and **shopify-use-shopify-cli**. If they are absent, tell the user to install then **restart the session**:
+
+```
+# Claude Code (default)
+claude plugin install shopify-ai-toolkit@claude-plugins-official
+
+# Codex
+codex plugin add shopify@openai-curated
+
+# Grok (no official plugin)
+npx skills add Shopify/shopify-ai-toolkit -g -a grok -y
+```
+
+Ready when `shopify store execute --help` works **and** those two skills are loaded. Full install table: `README.md`.
 
 ### 1. Gather inputs
 

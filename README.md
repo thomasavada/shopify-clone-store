@@ -2,15 +2,51 @@
 
 Clone a **public Shopify storefront** (catalog + look) onto a shop you own. Rebuilds Horizon / OS 2.0 — does not steal the source theme.
 
-Agent procedure: [SKILL.md](SKILL.md). This file is for humans.
+Works with **Claude Code** (default), **Grok Build**, and **OpenAI Codex**. Agent procedure: [SKILL.md](SKILL.md). This file is for humans.
 
-## Install
+## Prerequisites
+
+This skill is a clone playbook. Store writes go through **Shopify CLI OAuth** (`shopify store auth` + `shopify store execute`). GraphQL/Liquid help comes from the **[Shopify AI Toolkit](https://shopify.dev/docs/apps/build/ai-toolkit)**. You need both.
+
+### 1. Shopify CLI
 
 ```bash
-npx skills add thomasavada/shopify-clone-store -g -a grok -y
+npm install -g @shopify/cli@latest
+shopify version
 ```
 
-That is the [Skills CLI](https://github.com/vercel-labs/skills). `SKILL.md` is at the repo root, so `owner/repo` works. `-g` = user-wide (`~/.grok/skills/`). `-a grok` = Grok Build. `-y` skips prompts.
+### 2. Shopify AI Toolkit
+
+Official plugin per host ([docs](https://shopify.dev/docs/apps/build/ai-toolkit)):
+
+| Agent | Install | Check |
+|---|---|---|
+| **Claude Code** (default) | `claude plugin install shopify-ai-toolkit@claude-plugins-official` | `claude plugin list` lists `shopify-ai-toolkit` |
+| **Codex** | `codex plugin add shopify@openai-curated` | Restart Codex; `shopify-admin` / `shopify-use-shopify-cli` appear as skills |
+| **Grok** | no official plugin — install the skills: `npx skills add Shopify/shopify-ai-toolkit -g -a grok -y` | `npx skills ls -g -a grok` includes `shopify-admin` and `shopify-use-shopify-cli` |
+
+Then restart the agent. You are ready when **both** are true:
+
+- Skills include `shopify-admin` and `shopify-use-shopify-cli`
+- `shopify store execute --help` prints the CLI help
+
+Fallback if the plugin path is unavailable (any agent):
+
+```bash
+npx skills add Shopify/shopify-ai-toolkit -g -a claude-code -y   # or -a grok / -a codex
+```
+
+Manual skills do not auto-update. Prefer the plugin on Claude and Codex.
+
+## Install this skill
+
+Default — **Claude Code**, user-wide (`~/.claude/skills/`):
+
+```bash
+npx skills add thomasavada/shopify-clone-store -g -a claude-code -y
+```
+
+That is the [Skills CLI](https://github.com/vercel-labs/skills). `SKILL.md` is at the repo root, so `owner/repo` works. `-g` = user-wide. `-y` skips prompts.
 
 Preview without installing:
 
@@ -20,31 +56,35 @@ npx skills add thomasavada/shopify-clone-store --list
 
 | Target | Command |
 |---|---|
+| Claude Code, all projects **(default)** | `npx skills add thomasavada/shopify-clone-store -g -a claude-code -y` |
 | Grok, all projects | `npx skills add thomasavada/shopify-clone-store -g -a grok -y` |
-| Claude Code, all projects | `npx skills add thomasavada/shopify-clone-store -g -a claude-code -y` |
-| Grok + Claude | `npx skills add thomasavada/shopify-clone-store -g -a grok -a claude-code -y` |
-| This repo only (Grok) | `npx skills add thomasavada/shopify-clone-store -a grok -y` |
+| Codex, all projects | `npx skills add thomasavada/shopify-clone-store -g -a codex -y` |
+| Claude + Grok + Codex | `npx skills add thomasavada/shopify-clone-store -g -a claude-code -a grok -a codex -y` |
+| This repo only (Claude) | `npx skills add thomasavada/shopify-clone-store -a claude-code -y` |
 | Interactive | `npx skills add thomasavada/shopify-clone-store` |
 
-Omit `-g` to install into the current project (`./.grok/skills/` when `-a grok`). Add `--copy` if the machine cannot symlink.
+Omit `-g` to install into the current project (`./.claude/skills/` when `-a claude-code`). Add `--copy` if the machine cannot symlink.
 
-The skill shows up in Grok’s slash menu within a few seconds.
+The skill shows up in the slash menu within a few seconds.
 
 ### Update / remove / list
 
 ```bash
 npx skills update shopify-clone-store -g -y
-npx skills remove shopify-clone-store -g -a grok -y
-npx skills ls -g -a grok
+npx skills remove shopify-clone-store -g -a claude-code -y
+npx skills ls -g -a claude-code
 ```
+
+Swap `-a claude-code` for `-a grok` or `-a codex` as needed.
 
 ### git clone (no Skills CLI)
 
 ```bash
+git clone https://github.com/thomasavada/shopify-clone-store.git ~/.claude/skills/shopify-clone-store
+# Grok:
 git clone https://github.com/thomasavada/shopify-clone-store.git ~/.grok/skills/shopify-clone-store
-# or this repo only:
-git clone https://github.com/thomasavada/shopify-clone-store.git .grok/skills/shopify-clone-store
-git -C ~/.grok/skills/shopify-clone-store pull
+# Codex:
+git clone https://github.com/thomasavada/shopify-clone-store.git ~/.codex/skills/shopify-clone-store
 ```
 
 The clone **is** the skill directory. `SKILL.md` must sit at `<scope>/shopify-clone-store/SKILL.md`, not one folder deeper.
@@ -56,7 +96,7 @@ The clone **is** the skill directory. `SKILL.md` must sit at `<scope>/shopify-cl
 ```
 
 - TUI: `/skills shopify-clone-store`
-- Automatic: Grok invokes it when the prompt matches the skill description
+- Automatic: the agent invokes it when the prompt matches the skill description
 
 No source URL? The agent offers brands from [references/clone-roster.md](references/clone-roster.md) after probing `products.json`.
 
