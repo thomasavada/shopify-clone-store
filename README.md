@@ -20,6 +20,8 @@ git -C ~/.grok/skills/shopify-clone-store pull
 
 Then `/shopify-clone-store`.
 
+No source URL? The agent offers Chase Chappell storefronts from [references/clone-roster.md](references/clone-roster.md) (Medicube, Cecred, Grüns, True Classic, …) after probing `products.json`.
+
 ## What a run needs
 
 | Input | Example |
@@ -57,5 +59,6 @@ SKILL.md
 README.md
 LICENSE
 references/checklist.md
+references/clone-roster.md
 scripts/import_catalog.py
 ```

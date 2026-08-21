@@ -18,6 +18,8 @@ Required inputs (ask if missing):
 2. Target `*.myshopify.com`
 3. Admin access: `shpat_` custom-app token **or** `shopify store auth`
 
+**No source URL:** do not pick a brand for them. Offer a short list from [references/clone-roster.md](references/clone-roster.md) (Chase Chappell atlas, Shopify-readable only). Probe `products.json` this run, group by beauty / apparel / supplement / beverage, 8–12 options max. They pick one or paste their own URL. Then continue.
+
 Do not copy a merchant's paid/custom theme Liquid from their CDN. Recreate the look with OS 2.0 sections + CSS on Horizon (or a small custom theme).
 
 ## 0 · Skills and auth
