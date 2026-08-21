@@ -16,27 +16,65 @@ shopify-clone-store/
 
 ## Install
 
-**User** (all projects) — default if you are not inside a repo:
+Preferred: [Skills CLI](https://github.com/vercel-labs/skills) (`npx skills`). The repo has `SKILL.md` at the root, so `owner/repo` works.
+
+Preview (no install):
+
+```bash
+npx skills add thomasavada/shopify-clone-store --list
+```
+
+**Grok, user-wide** (all projects → `~/.grok/skills/`):
+
+```bash
+npx skills add thomasavada/shopify-clone-store -g -a grok -y
+```
+
+**Claude Code, user-wide** (`~/.claude/skills/`):
+
+```bash
+npx skills add thomasavada/shopify-clone-store -g -a claude-code -y
+```
+
+**Both agents, user-wide:**
+
+```bash
+npx skills add thomasavada/shopify-clone-store -g -a grok -a claude-code -y
+```
+
+**This repo only** (omit `-g`; lands in `./.grok/skills/` when `-a grok`):
+
+```bash
+npx skills add thomasavada/shopify-clone-store -a grok -y
+```
+
+Interactive (CLI detects agents and asks scope):
+
+```bash
+npx skills add thomasavada/shopify-clone-store
+```
+
+Update / remove:
+
+```bash
+npx skills update shopify-clone-store -g -y
+npx skills remove shopify-clone-store -g -a grok -y
+npx skills ls -g -a grok
+```
+
+`-g` = user (`~/.<agent>/skills/`). No `-g` = project (`./.<agent>/skills/`). `-y` skips prompts. `--copy` if you cannot symlink.
+
+The skill appears in Grok’s slash menu within a few seconds.
+
+**git clone** (if you do not want the Skills CLI):
 
 ```bash
 git clone https://github.com/thomasavada/shopify-clone-store.git ~/.grok/skills/shopify-clone-store
-```
-
-**Project** (this repo only):
-
-```bash
 git clone https://github.com/thomasavada/shopify-clone-store.git .grok/skills/shopify-clone-store
-```
-
-The clone **is** the skill directory. `SKILL.md` must sit at `<scope>/shopify-clone-store/SKILL.md`, not one folder deeper.
-
-```bash
 git -C ~/.grok/skills/shopify-clone-store pull
 ```
 
-Claude Code: same tree under `~/.claude/skills/shopify-clone-store`.
-
-The skill appears in the slash menu within a few seconds (skills reload when files change).
+The clone **is** the skill directory. `SKILL.md` must sit at `<scope>/shopify-clone-store/SKILL.md`, not one folder deeper.
 
 ## Run
 
