@@ -28,15 +28,31 @@ No source URL? The agent offers Chase Chappell storefronts from [references/clon
 |---|---|
 | Source storefront | `https://www.jonesroadbeauty.com` |
 | Target shop | `your-dev.myshopify.com` |
-| Auth | custom-app `shpat_` **or** `shopify store auth` |
+| Auth | **OAuth** (`shopify store auth`) — default. Custom-app `shpat_` only if OAuth is blocked. |
 
-`shopify store auth` is OAuth. It cannot ingest a `shpat_` token. The skill uses the token as `X-Shopify-Access-Token` when you paste one.
+`shopify store auth` is OAuth. It cannot ingest a `shpat_` token. Do not paste an API key unless the CLI handshake fails. Full auth flow: [SKILL.md §0](SKILL.md).
+
+```bash
+shopify store auth --store your-dev.myshopify.com --scopes write_products,write_files,write_themes,write_theme_code,write_online_store_pages,write_online_store_navigation,write_publications
+# approve Install in the browser, then:
+shopify store execute --store your-dev.myshopify.com --query '{ shop { name } }' --json
+```
 
 ## Catalog helper (optional)
 
+OAuth (preferred) — CLI must already be authed for that shop:
+
 ```bash
 curl -sS "https://www.example.com/products.json?limit=250" -o /tmp/products.json
-export SHOPIFY_ADMIN_TOKEN='shpat_…'   # do not commit
+export SHOPIFY_STORE='your-dev.myshopify.com'
+export PRODUCTS_JSON=/tmp/products.json
+python3 ~/.grok/skills/shopify-clone-store/scripts/import_catalog.py
+```
+
+`shpat_` fallback (do not commit):
+
+```bash
+export SHOPIFY_ADMIN_TOKEN='shpat_…'
 export SHOPIFY_STORE='your-dev.myshopify.com'
 export PRODUCTS_JSON=/tmp/products.json
 python3 ~/.grok/skills/shopify-clone-store/scripts/import_catalog.py

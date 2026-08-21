@@ -16,7 +16,7 @@ Required inputs (ask if missing):
 
 1. Source URL (e.g. `https://www.example.com`)
 2. Target `*.myshopify.com`
-3. Admin access: `shpat_` custom-app token **or** `shopify store auth`
+3. Admin access: **OAuth** via `shopify store auth` (default). A pasted `shpat_` custom-app token is fallback only.
 
 **No source URL:** do not pick a brand for them. Offer a short list from [references/clone-roster.md](references/clone-roster.md) (Chase Chappell atlas, Shopify-readable only). Probe `products.json` this run, group by beauty / apparel / supplement / beverage, 8–12 options max. They pick one or paste their own URL. Then continue.
 
@@ -26,27 +26,48 @@ Do not copy a merchant's paid/custom theme Liquid from their CDN. Recreate the l
 
 Load **shopify-admin** + **shopify-use-shopify-cli** when writing/running Admin GraphQL.
 
-`shopify store auth` is **OAuth**. It cannot ingest a `shpat_` token. A `shpat_` token is a custom-app credential — call Admin GraphQL with `X-Shopify-Access-Token`.
+**Prefer OAuth. Do not ask for an API key.** `shopify store auth` opens the Admin consent screen, stores an online token in the CLI, and every later Admin call is `shopify store execute`. That is the skill’s default. A `shpat_` custom-app token is fallback only (user pasted one, or the CLI handshake failed). `shopify store auth` cannot ingest `shpat_`.
 
-If the user pasted `shpat_`, use it via env (`SHOPIFY_ADMIN_TOKEN`). Do not echo the full token in chat, commits, or scripts on disk. Warn them the token is now in the thread and should be rotated if shared.
-
-Minimum scopes for a full clone: `write_products`, `write_publications`, `write_files`, `write_themes`, `write_theme_code`, `write_online_store_pages`, `write_online_store_navigation`, `read_themes`. `write_*` includes read.
-
-Probe:
+Clone scopes (`write_*` includes read):
 
 ```
-{ shop { name myshopifyDomain } currentAppInstallation { accessScopes { handle } } publications(first: 10) { nodes { id name } } }
+write_products,write_files,write_themes,write_theme_code,write_online_store_pages,write_online_store_navigation,write_publications
 ```
 
-Note the **Online Store** publication GID. Products/collections must be published there.
+Do not add `read_all_orders` or other gated scopes — the CLI connector app fails the handshake.
 
-OAuth path (no token):
+### OAuth (default)
+
+1. `shopify store auth list` — if the target shop is already listed, skip to step 3.
+2. If missing, run (browser; the user must click **Install / Allow**):
 
 ```
 shopify store auth --store <shop>.myshopify.com --scopes write_products,write_files,write_themes,write_theme_code,write_online_store_pages,write_online_store_navigation,write_publications
 ```
 
-Do not add `read_all_orders` or other gated scopes — the CLI connector app will fail the handshake.
+Tell them to approve in the browser. Do not ask them to paste a token.
+
+3. Every Admin GraphQL call:
+
+```
+shopify store execute --store <shop>.myshopify.com --query '{ shop { name myshopifyDomain } }' --json
+```
+
+Mutations **must** add `--allow-mutations`. Large variables: `--query-file` + `--variable-file` (see `scripts/import_catalog.py`).
+
+Probe after auth:
+
+```
+shopify store execute --store <shop>.myshopify.com --query '{ shop { name myshopifyDomain } currentAppInstallation { accessScopes { handle } } publications(first: 10) { nodes { id name } } }' --json
+```
+
+Note the **Online Store** publication GID. Products/collections must be published there.
+
+If `auth list` is empty after they say they approved, re-run step 2. If the handshake still fails, then ask for a custom-app `shpat_` as fallback.
+
+### Fallback: `shpat_` token
+
+Only if OAuth is blocked or the user already pasted `shpat_`. Use `X-Shopify-Access-Token` / `SHOPIFY_ADMIN_TOKEN`. Do not echo the full token in chat, commits, or files. Warn that it is in the thread and should be rotated if shared.
 
 ## 1 · Capture the source (public)
 
@@ -68,7 +89,7 @@ Save JSON under `/tmp/<brand>-clone/` — not the skill repo.
 
 Delete demo snowboard / Hydrogen products on the target.
 
-Import with `productSet` (`scripts/import_catalog.py` or equivalent). Rules:
+Import with `productSet` (`scripts/import_catalog.py` or equivalent). Default transport is OAuth (`shopify store execute`). Set `SHOPIFY_ADMIN_TOKEN` only for the `shpat_` fallback. Rules:
 
 - `status: ACTIVE`
 - `inventoryPolicy: CONTINUE`, `inventoryItem.tracked: false` so items are buyable
@@ -162,6 +183,7 @@ If cycle 4 still has required FAILs, stop. Print the scoreboard and the remainin
 ## Hard stops
 
 - Do not unzip or rehost the source shop's theme assets as a theme
+- Do not ask for a `shpat_` / Admin API key when `shopify store auth` can run
 - Do not commit `shpat_`, `.env`, or `/tmp` dumps
 - Do not request gated scopes on `shopify store auth`
 - Do not claim pixel-perfect if licensed fonts / apps (reviews, quiz, Klaviyo) were not installed

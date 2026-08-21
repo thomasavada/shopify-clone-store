@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Import a public Shopify products.json dump into a target shop via productSet.
 
-Env:
-  SHOPIFY_ADMIN_TOKEN   shpat_… (required)
+Auth (prefer OAuth):
   SHOPIFY_STORE         foo.myshopify.com (required)
+  SHOPIFY_ADMIN_TOKEN   shpat_… (optional fallback). If unset, calls
+                        `shopify store execute` using CLI OAuth from
+                        `shopify store auth`.
+
+Env:
   PRODUCTS_JSON         path to products.json (default: ./products.json)
   PUBLICATION_ID        gid://shopify/Publication/… (optional; probed if empty)
 """
@@ -12,6 +16,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -20,10 +27,11 @@ from urllib.parse import unquote, urlparse
 
 API_VERSION = "2025-10"
 SKIP = {"gift-card", "package-protection"}
-TOKEN = os.environ["SHOPIFY_ADMIN_TOKEN"]
-STORE = os.environ["SHOPIFY_STORE"].replace("https://", "").rstrip("/")
+TOKEN = os.environ.get("SHOPIFY_ADMIN_TOKEN") or ""
+STORE = os.environ["SHOPIFY_STORE"].replace("https://", "").replace("http://", "").rstrip("/")
 API = f"https://{STORE}/admin/api/{API_VERSION}/graphql.json"
 PRODUCTS_JSON = Path(os.environ.get("PRODUCTS_JSON", "products.json"))
+USE_OAUTH = not TOKEN
 
 PRODUCT_SET = """
 mutation productSet($synchronous: Boolean!, $input: ProductSetInput!) {
@@ -47,7 +55,101 @@ query productOperation($id: ID!) {
 """
 
 
-def gql(query: str, variables: dict | None = None, retries: int = 6):
+def _is_mutation(query: str) -> bool:
+    return query.lstrip().startswith("mutation")
+
+
+def _parse_execute_json(stdout: str) -> dict:
+    text = stdout.strip()
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start < 0 or end <= start:
+            raise RuntimeError(f"non-JSON shopify store execute output: {text[:800]}")
+        data = json.loads(text[start : end + 1])
+    if not isinstance(data, dict):
+        raise RuntimeError(f"unexpected execute payload: {text[:800]}")
+    if "data" in data or "errors" in data:
+        return data
+    return {"data": data}
+
+
+def gql_oauth(query: str, variables: dict | None = None, retries: int = 6):
+    if not shutil.which("shopify"):
+        raise RuntimeError(
+            "OAuth path needs Shopify CLI (`npm install -g @shopify/cli`). "
+            "Or set SHOPIFY_ADMIN_TOKEN to a custom-app shpat_ token."
+        )
+    last = None
+    for attempt in range(retries):
+        with tempfile.TemporaryDirectory() as td:
+            qf = Path(td) / "query.graphql"
+            qf.write_text(query)
+            cmd = [
+                "shopify",
+                "store",
+                "execute",
+                "--store",
+                STORE,
+                "--json",
+                "--version",
+                API_VERSION,
+                "--query-file",
+                str(qf),
+            ]
+            if variables is not None:
+                vf = Path(td) / "variables.json"
+                vf.write_text(json.dumps(variables))
+                cmd.extend(["--variable-file", str(vf)])
+            if _is_mutation(query):
+                cmd.append("--allow-mutations")
+            try:
+                proc = subprocess.run(
+                    cmd, capture_output=True, text=True, timeout=180
+                )
+            except subprocess.TimeoutExpired as e:
+                last = str(e)
+                time.sleep(2 + attempt * 2)
+                continue
+        combined = (proc.stderr or "") + "\n" + (proc.stdout or "")
+        if proc.returncode != 0:
+            err = combined[-800:]
+            low = err.lower()
+            if "throttl" in low or "429" in err or "503" in err:
+                last = err
+                time.sleep(2 + attempt * 2)
+                continue
+            if "store auth" in low or "not authenticated" in low or "no stored" in low:
+                raise RuntimeError(
+                    f"CLI is not authed for {STORE}. Run:\n"
+                    f"  shopify store auth --store {STORE} --scopes "
+                    "write_products,write_files,write_themes,write_theme_code,"
+                    "write_online_store_pages,write_online_store_navigation,"
+                    "write_publications"
+                )
+            raise RuntimeError(f"shopify store execute failed: {err}")
+        try:
+            data = _parse_execute_json(proc.stdout or "")
+        except RuntimeError as e:
+            last = str(e)
+            time.sleep(2 + attempt * 2)
+            continue
+        if data.get("errors"):
+            msg = json.dumps(data["errors"])[:800]
+            if "throttl" in msg.lower():
+                last = msg
+                time.sleep(2 + attempt * 2)
+                continue
+            raise RuntimeError(msg)
+        if "data" not in data:
+            raise RuntimeError(f"execute response missing data: {json.dumps(data)[:800]}")
+        return data["data"]
+    raise RuntimeError(f"retries exhausted: {last}")
+
+
+def gql_token(query: str, variables: dict | None = None, retries: int = 6):
     payload = {"query": query}
     if variables is not None:
         payload["variables"] = variables
@@ -81,6 +183,12 @@ def gql(query: str, variables: dict | None = None, retries: int = 6):
             raise RuntimeError(msg)
         return data["data"]
     raise RuntimeError(f"retries exhausted: {last}")
+
+
+def gql(query: str, variables: dict | None = None, retries: int = 6):
+    if USE_OAUTH:
+        return gql_oauth(query, variables, retries)
+    return gql_token(query, variables, retries)
 
 
 def abs_url(url: str | None) -> str | None:
@@ -246,7 +354,8 @@ def main():
     pub = publication_id()
     have = existing_handles()
     todo = [p for p in products if p["handle"] not in SKIP]
-    print(f"import {len(todo)} products → {STORE} (skip {len(products) - len(todo)})")
+    mode = "oauth/cli" if USE_OAUTH else "token"
+    print(f"import {len(todo)} products → {STORE} via {mode} (skip {len(products) - len(todo)})")
     for i, product in enumerate(todo, start=1):
         handle = product["handle"]
         if handle in have:
