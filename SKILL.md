@@ -1,32 +1,50 @@
 ---
 name: shopify-clone-store
 description: >
-  Clone a live Shopify storefront (catalog + visual design) onto a target
-  Shopify store using the Shopify AI toolkit and Admin GraphQL. Use when
-  the user says clone this Shopify site, replica store, copy this brand
-  onto my myshopify store, rebuild jonesroad-style on a test shop, or
-  runs /shopify-clone-store. Do not steal theme source. Never commit tokens.
+  Clone a public Shopify storefront (catalog + look) onto a shop the user owns
+  using Shopify CLI OAuth and Admin GraphQL. Rebuild on Horizon / OS 2.0 — do
+  not steal the source theme. Use when the user says clone this Shopify site,
+  replica store, copy this brand onto my myshopify store, rebuild a brand on a
+  test shop, or runs /shopify-clone-store. Never commit tokens.
+when-to-use: clone this Shopify site, replica store, copy this brand onto my myshopify store, rebuild a brand on a test shop, /shopify-clone-store
+argument-hint: "<source-url> [shop.myshopify.com]"
+license: MIT
+compatibility: Requires Shopify CLI (@shopify/cli), Python 3, and network access
+metadata:
+  author: thomasavada
+  version: "1.2"
+  short-description: "Clone a Shopify storefront onto a shop you own"
 ---
 
-# Clone a Shopify storefront onto a target shop
+# Shopify clone store
 
 Rebuild a **public Shopify storefront** on a **target shop** the user owns: products, collections, pages, menu, and a matching theme. Source of truth is the live site + Admin API, not memory.
 
-Required inputs (ask if missing):
+This file is an **agent prompt**. Human install notes live in `README.md`.
+
+`SKILL_DIR` = dirname of this `SKILL.md` (the skills list announces the path). Scripts and references are relative to that directory — never hardcode `~/.grok/skills/shopify-clone-store`.
+
+Load **shopify-admin** + **shopify-use-shopify-cli** when writing or running Admin GraphQL.
+
+Slash form: `/shopify-clone-store <source-url> [shop.myshopify.com]`
+
+## Steps
+
+### 1. Gather inputs
+
+Ask if missing:
 
 1. Source URL (e.g. `https://www.example.com`)
 2. Target `*.myshopify.com`
 3. Admin access: **OAuth** via `shopify store auth` (default). A pasted `shpat_` custom-app token is fallback only.
 
-**No source URL:** do not pick a brand for them. Offer a short list from [references/clone-roster.md](references/clone-roster.md) (Chase Chappell atlas, Shopify-readable only). Probe `products.json` this run, group by beauty / apparel / supplement / beverage, 8–12 options max. They pick one or paste their own URL. Then continue.
+**No source URL:** do not pick a brand. Offer a short list from [references/clone-roster.md](references/clone-roster.md) (Chase Chappell atlas, Shopify-readable only). Probe `products.json` this run, group by beauty / apparel / supplement / beverage, 8–12 options max. They pick one or paste their own URL. Then continue.
 
 Do not copy a merchant's paid/custom theme Liquid from their CDN. Recreate the look with OS 2.0 sections + CSS on Horizon (or a small custom theme).
 
-## 0 · Skills and auth
+### 2. Auth (OAuth default)
 
-Load **shopify-admin** + **shopify-use-shopify-cli** when writing/running Admin GraphQL.
-
-**Prefer OAuth. Do not ask for an API key.** `shopify store auth` opens the Admin consent screen, stores an online token in the CLI, and every later Admin call is `shopify store execute`. That is the skill’s default. A `shpat_` custom-app token is fallback only (user pasted one, or the CLI handshake failed). `shopify store auth` cannot ingest `shpat_`.
+**Prefer OAuth. Do not ask for an API key.** `shopify store auth` opens the Admin consent screen, stores an online token in the CLI, and every later Admin call is `shopify store execute`. `shopify store auth` cannot ingest `shpat_`.
 
 Clone scopes (`write_*` includes read):
 
@@ -36,9 +54,7 @@ write_products,write_files,write_themes,write_theme_code,write_online_store_page
 
 Do not add `read_all_orders` or other gated scopes — the CLI connector app fails the handshake.
 
-### OAuth (default)
-
-1. `shopify store auth list` — if the target shop is already listed, skip to step 3.
+1. `shopify store auth list` — if the target shop is already listed, skip to 3.
 2. If missing, run (browser; the user must click **Install / Allow**):
 
 ```
@@ -65,11 +81,9 @@ Note the **Online Store** publication GID. Products/collections must be publishe
 
 If `auth list` is empty after they say they approved, re-run step 2. If the handshake still fails, then ask for a custom-app `shpat_` as fallback.
 
-### Fallback: `shpat_` token
+**Fallback `shpat_`:** only if OAuth is blocked or the user already pasted one. Use `X-Shopify-Access-Token` / `SHOPIFY_ADMIN_TOKEN`. Do not echo the full token in chat, commits, or files. Warn that it is in the thread and should be rotated if shared.
 
-Only if OAuth is blocked or the user already pasted `shpat_`. Use `X-Shopify-Access-Token` / `SHOPIFY_ADMIN_TOKEN`. Do not echo the full token in chat, commits, or files. Warn that it is in the thread and should be rotated if shared.
-
-## 1 · Capture the source (public)
+### 3. Capture the source (public)
 
 From the source origin:
 
@@ -83,13 +97,13 @@ From the source origin:
 
 Skip source products that are not catalog: gift cards, shipping-protection, store-service SKUs.
 
-Save JSON under `/tmp/<brand>-clone/` — not the skill repo.
+Save JSON under `${TMPDIR:-/tmp}/<brand>-clone/` — not the skill repo.
 
-## 2 · Catalog → target
+### 4. Catalog → target
 
 Delete demo snowboard / Hydrogen products on the target.
 
-Import with `productSet` (`scripts/import_catalog.py` or equivalent). Default transport is OAuth (`shopify store execute`). Set `SHOPIFY_ADMIN_TOKEN` only for the `shpat_` fallback. Rules:
+Import with `productSet` (`scripts/import_catalog.py` relative to `SKILL_DIR`, or equivalent). Default transport is OAuth (`shopify store execute`). Set `SHOPIFY_ADMIN_TOKEN` only for the `shpat_` fallback. Rules:
 
 - `status: ACTIVE`
 - `inventoryPolicy: CONTINUE`, `inventoryItem.tracked: false` so items are buyable
@@ -107,9 +121,9 @@ Then:
 - `menuUpdate` **main-menu** to match the live header link order (usually 4–6 items, not 9+)
 - `pageCreate` / `pageUpdate` for captured pages (`isPublished: true`)
 
-## 3 · Theme (rebuild, don't steal)
+### 5. Theme (rebuild, don't steal)
 
-Duplicate or restyle **Horizon** on the target. Add custom sections (`jrb-*` style names are fine; prefix with a short brand slug).
+Duplicate or restyle **Horizon** on the target. Add custom sections; prefix with a short brand slug.
 
 Minimum overlay:
 
@@ -138,17 +152,17 @@ Upload logos/section images with `fileCreate`. Wait until `fileStatus: READY`.
 
 `themeFilesUpsert` then `themePublish` the theme you edited.
 
-## 4 · Checklist (what to clone)
+### 6. Checklist
 
 Every run inventories against [references/checklist.md](references/checklist.md). Capture the source first so N/A is evidence-based, not skipped.
 
 Work in this order: **C** catalog → **N** chrome → **H** home → **T** templates. Do not restyle the PDP until C1–C3 pass. Do not call the run done while any **required** row is FAIL.
 
-## 5 · Eval loop
+### 7. Eval loop
 
 Max **4** cycles. Each cycle: score → fix only FAILs → re-score in the browser. Stop when required = all PASS, or the cap is hit.
 
-### Scoreboard (print every cycle)
+Scoreboard (print every cycle):
 
 ```
 Eval <n>/4
@@ -161,8 +175,6 @@ required FAIL: N1 H1 T4
 
 One evidence line per FAIL (live vs target). No prose scoreboard.
 
-### Browser protocol (every cycle)
-
 Password gate: use the password the user gives (common `1`). Then, against the **live tab and the target tab**:
 
 1. Home — N1, N2, N3, H1, H2, H3 (+ H4–H6 if not N/A)
@@ -172,11 +184,7 @@ Password gate: use the password the user gives (common `1`). Then, against the *
 
 If Liquid/CSS looks stale: cache-bust `?v=` **and** re-read the theme file via Admin to confirm `themeFilesUpsert` wrote what you think.
 
-### Fix rule
-
 Only patch FAIL rows from the last scoreboard. Re-eval those rows plus anything the patch could have broken (header change → recheck H1 overlap; ATC change → recheck T4).
-
-### Cap
 
 If cycle 4 still has required FAILs, stop. Print the scoreboard and the remaining FAILs. Do not claim complete.
 
